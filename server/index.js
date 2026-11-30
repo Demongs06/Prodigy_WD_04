@@ -56,7 +56,13 @@ function validFile(file){
  if(m==="application/pdf")return b.length>=5&&b.toString("ascii",0,5)==="%PDF-";
  return false;
 }
-app.get("/api/health",(req,res)=>res.json({status:"ok",database:mongoose.connection.readyState===1?"connected":"disconnected"}));
+app.get("/api/health",async(req,res)=>{
+ try{
+  if(mongoose.connection.readyState!==1||!mongoose.connection.db)return res.status(503).json({status:"unavailable",database:"disconnected"});
+  await mongoose.connection.db.admin().ping();
+  return res.json({status:"ok",database:"connected"});
+ }catch{return res.status(503).json({status:"unavailable",database:"disconnected"});}
+});
 app.get("/api/public/portfolio",async(req,res,next)=>{try{
  const docs=await Content.find({section:{$in:sections}}).lean();
  const portfolio=Object.fromEntries(docs.map(x=>[x.section,x.data]));
